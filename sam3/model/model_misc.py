@@ -166,6 +166,7 @@ def multi_head_attention_forward(
 
     if is_causal:
         raise NotImplementedError("is_causal is not supported in this implem")
+        # pyrefly: ignore [unreachable]
         attn_mask = None
 
     if not is_batched:
