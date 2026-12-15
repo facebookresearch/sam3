@@ -20,6 +20,7 @@ import triton.language as tl
         triton.Config({"cxpr_block_size": 8192}),
     ],
     key=["num_boxes"],
+    restore_value=["keep_mask_ptr"],
 )
 @triton.jit
 def _nms_suppression_kernel(
@@ -31,7 +32,7 @@ def _nms_suppression_kernel(
     num_boxes: tl.int32,
     # Strides
     # pyrefly: ignore [not-a-type]
-    iou_mask_stride: tl.int32,
+    iou_mask_stride: tl.int64,
     # Constexprs
     cxpr_block_size: tl.constexpr,
 ) -> None:
@@ -52,7 +53,9 @@ def _nms_suppression_kernel(
             # IoU mask row offset for the current box
             # Because the IoU mask is sorted by score, we will only consider boxes that come after the current box.
             # This means we only need to read the upper triangular part of the IoU mask.
-            iou_row_offset = current_box_idx * iou_mask_stride
+            iou_row_offset = tl.cast(current_box_idx, tl.int64) * tl.cast(
+                iou_mask_stride, tl.int64
+            )
 
             # Only process boxes that come after the current box
             next_box_idx = current_box_idx + 1
@@ -67,7 +70,7 @@ def _nms_suppression_kernel(
 
                 # Suppress boxes with lower scores that have high IoU
                 suppression_mask = tl.load(
-                    iou_mask_ptr + iou_row_offset + target_box_offsets,
+                    iou_mask_ptr + iou_row_offset + target_box_offsets.to(tl.int64),
                     mask=target_box_mask,
                     other=False,
                 )
@@ -106,23 +109,26 @@ def nms_triton(
     assert iou_mask.dtype == torch.bool
 
     num_boxes = scores.size(0)
-    keep_mask = torch.ones(len(scores), device=scores.device, dtype=torch.bool)
-
     # Sort boxes by scores in descending order
     _, sorted_indices = torch.sort(scores, dim=0, stable=True, descending=True)
+    if num_boxes <= 1:
+        return sorted_indices
+
+    keep_mask = torch.ones(num_boxes, device=scores.device, dtype=torch.bool)
     iou_mask = iou_mask[sorted_indices][:, sorted_indices].contiguous()
 
     # For the suppression stage, we need to process sequentially, but we'll still take
     # advantage of parallelism by processing in blocks in one program.
     stage2_grid = (1,)
-    _nms_suppression_kernel[stage2_grid](
-        # Tensors
-        iou_mask_ptr=iou_mask,
-        keep_mask_ptr=keep_mask,
-        # Scalars
-        num_boxes=num_boxes,
-        # Strides
-        iou_mask_stride=iou_mask.stride(0),
-    )
+    with torch.cuda.device(scores.device):
+        _nms_suppression_kernel[stage2_grid](
+            # Tensors
+            iou_mask_ptr=iou_mask,
+            keep_mask_ptr=keep_mask,
+            # Scalars
+            num_boxes=num_boxes,
+            # Strides
+            iou_mask_stride=iou_mask.stride(0),
+        )
     # Extract indices of kept boxes
     return sorted_indices[keep_mask]
