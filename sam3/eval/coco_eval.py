@@ -49,7 +49,7 @@ class CocoEvaluator:
         metrics_dump_dir: Optional[str] = None,
         gather_pred_via_filesys=False,
         use_normalized_areas=True,
-        maxdets=[1, 10, 100],
+        maxdets=None,
         exhaustive_only=False,
         all_exhaustive_only=True,
     ):
@@ -72,6 +72,8 @@ class CocoEvaluator:
            - all_exhaustive_only: If true, datapoints are restricted only to those with all exhaustive annotations
 
         """
+        if maxdets is None:
+            maxdets = [1, 10, 100]
         # coco_gt = copy.deepcopy(coco_gt)
         self.coco_gts = [coco_gt] if not isinstance(coco_gt, list) else coco_gt
         assert len(maxdets) == 3, f"expecting 3 detection threshold, got {len(maxdets)}"

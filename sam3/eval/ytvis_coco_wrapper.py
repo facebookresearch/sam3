@@ -69,7 +69,13 @@ class YTVIS(COCO):
         super().createIndex()
 
     @override
-    def getAnnIds(self, imgIds=[], catIds=[], areaRng=[], iscrowd=None):
+    def getAnnIds(self, imgIds=None, catIds=None, areaRng=None, iscrowd=None):
+        if imgIds is None:
+            imgIds = []
+        if catIds is None:
+            catIds = []
+        if areaRng is None:
+            areaRng = []
         if len(areaRng) > 0:
             logging.warning(
                 "Note that we filter out objects based on their *average* area across the video, not per frame area"
@@ -133,7 +139,9 @@ class YTVIS(COCO):
         return res
 
     @override
-    def download(self, tarDir=None, imgIds=[]):
+    def download(self, tarDir=None, imgIds=None):
+        if imgIds is None:
+            imgIds = []
         raise NotImplementedError
 
     @override
