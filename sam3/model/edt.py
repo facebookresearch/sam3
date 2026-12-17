@@ -1,7 +1,5 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates. All Rights Reserved
 
-# pyre-unsafe
-
 """Triton kernel for euclidean distance transform (EDT)"""
 
 import torch
@@ -97,7 +95,7 @@ def edt_kernel(inputs_ptr, outputs_ptr, v, z, height, width, horizontal: tl.cons
         tl.store(v + block_start + (k * stride), q)
         tl.store(z + block_start + (k * stride), s)
         if k + 1 < length:
-            tl.store(z + block_start + ((k + 1) * stride), 1e9)
+            tl.store(z + block_start + ((k + 1) * stride), 1e18)
 
     # Last step, we read the envelope to find the min in every location
     k = 0
@@ -130,46 +128,47 @@ def edt_triton(data: torch.Tensor):
     assert data.dim() == 3
     assert data.is_cuda
     B, H, W = data.shape
+    if B == 0 or H == 0 or W == 0:
+        return torch.empty((B, H, W), dtype=torch.float32, device=data.device)
     data = data.contiguous()
 
     # Allocate the "function" tensor. Implicitly the function is 0 if data[i,j]==0 else +infinity
-    output = torch.where(data, 1e18, 0.0)
+    output = torch.where(data != 0, 1e18, 0.0)
     assert output.is_contiguous()
 
     # Scratch tensors for the parabola stacks
-    parabola_loc = torch.zeros(B, H, W, dtype=torch.uint32, device=data.device)
+    parabola_loc = torch.zeros(B, H, W, dtype=torch.int32, device=data.device)
     parabola_inter = torch.empty(B, H, W, dtype=torch.float, device=data.device)
-    parabola_inter[:, :, 0] = -1e18
-    parabola_inter[:, :, 1] = 1e18
 
-    # Grid size (number of blocks)
-    grid = (B, H)
+    with torch.cuda.device(data.device):
+        if W > 1:
+            parabola_inter[:, :, 0] = -1e18
+            parabola_inter[:, :, 1] = 1e18
+            grid = (B, H)
+            edt_kernel[grid](
+                output.clone(),
+                output,
+                parabola_loc,
+                parabola_inter,
+                H,
+                W,
+                horizontal=True,
+            )
 
-    # Launch initialization kernel
-    edt_kernel[grid](
-        output.clone(),
-        output,
-        parabola_loc,
-        parabola_inter,
-        H,
-        W,
-        horizontal=True,
-    )
-
-    # reset the parabola stacks
-    parabola_loc.zero_()
-    parabola_inter[:, :, 0] = -1e18
-    parabola_inter[:, :, 1] = 1e18
-
-    grid = (B, W)
-    edt_kernel[grid](
-        output.clone(),
-        output,
-        parabola_loc,
-        parabola_inter,
-        H,
-        W,
-        horizontal=False,
-    )
+        if H > 1:
+            # Reset parabola stacks along the vertical axis (rows 0 and 1, stride=W)
+            parabola_loc.zero_()
+            parabola_inter[:, 0, :] = -1e18
+            parabola_inter[:, 1, :] = 1e18
+            grid = (B, W)
+            edt_kernel[grid](
+                output.clone(),
+                output,
+                parabola_loc,
+                parabola_inter,
+                H,
+                W,
+                horizontal=False,
+            )
     # don't forget to take sqrt at the end
     return output.sqrt()

@@ -1,7 +1,5 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates. All Rights Reserved
 
-# pyre-unsafe
-
 """Triton kernel for faster and memory efficient sigmoid focal loss"""
 
 import torch
@@ -58,12 +56,13 @@ def _inner_focal_loss_fwd(inputs, targets, alpha, gamma):
     # plugging it in, we get
     # 0 - x * y + x + log(1 + exp(-x)), which is also equivalent
     # Note that this is stable because now the exponent are guaranteed to be below 0.
-    max_val = tl.clamp(inputs, min=0, max=1e9)
+    max_val = tl.maximum(inputs, 0.0)
     bce_loss = max_val - inputs * targets + tl.log(1 + tl.exp(-tl.abs(inputs)))
 
     # Modulating factor
     p_t = sig * targets + (1 - sig) * inv_targets
-    mod_factor = libdevice.pow(1 - p_t, gamma)
+    one_minus_pt = tl.maximum(1.0 - p_t, 0.0)
+    mod_factor = tl.where(gamma == 0.0, 1.0, libdevice.pow(one_minus_pt, gamma))
 
     # Alpha factor
     alpha_t = alpha * targets + (1 - alpha) * inv_targets
@@ -116,10 +115,12 @@ def sigmoid_focal_loss_fwd_kernel_reduce(
     offset = block_start + tl.arange(0, BLOCK_SIZE)
     mask = offset < n_elements
     # Load data
-    inputs = tl.load(inputs_ptr + offset, mask=mask).to(tl.float32)
-    targets = tl.load(targets_ptr + offset, mask=mask)
+    inputs = tl.load(inputs_ptr + offset, mask=mask, other=0.0).to(tl.float32)
+    targets = tl.load(targets_ptr + offset, mask=mask, other=0.0)
 
-    final_loss = _inner_focal_loss_fwd(inputs, targets, alpha, gamma) * mask
+    final_loss = tl.where(
+        mask, _inner_focal_loss_fwd(inputs, targets, alpha, gamma), 0.0
+    )
 
     fl = tl.sum(final_loss)
 
@@ -132,17 +133,20 @@ def _inner_focal_loss_bwd(inputs, targets, alpha, gamma):
     inv_targets = 1 - targets
 
     # Recompute forward
-    max_val = tl.clamp(inputs, min=0, max=1e9)
+    max_val = tl.maximum(inputs, 0.0)
     bce_loss = max_val - inputs * targets + tl.log(1 + tl.exp(-tl.abs(inputs)))
 
     # Sigmoid
     sig = tl.sigmoid(inputs)
     inv_sig = 1 - sig
 
-    # Modulating factor
+    # Modulating factor: avoid pow(0.0, gamma - 1) -> inf when gamma < 1 and p_t == 1
     p_t = sig * targets + inv_sig * inv_targets
-    tmp = libdevice.pow(1 - p_t, gamma - 1)
-    mod_factor = tmp * (1 - p_t)
+    one_minus_pt = tl.maximum(1.0 - p_t, 0.0)
+    mod_factor = tl.where(gamma == 0.0, 1.0, libdevice.pow(one_minus_pt, gamma))
+    zero_deriv = (gamma == 0.0) | (one_minus_pt == 0.0)
+    safe_base = tl.where(zero_deriv, 1.0, one_minus_pt)
+    tmp = tl.where(zero_deriv, 0.0, libdevice.pow(safe_base, gamma - 1.0))
 
     # Alpha factor
     alpha_t = alpha * targets + (1 - alpha) * inv_targets
@@ -218,14 +222,24 @@ class SigmoidFocalLoss(torch.autograd.Function):
         n_elements = inputs.numel()
         assert targets.numel() == n_elements
         input_shape = inputs.shape
-        inputs = inputs.view(-1).contiguous()
-        targets = targets.view(-1).contiguous()
-        loss = torch.empty(inputs.shape, dtype=torch.float32, device=inputs.device)
-        grid = lambda meta: (triton.cdiv(n_elements, meta["BLOCK_SIZE"]),)
-        sigmoid_focal_loss_fwd_kernel[grid](
-            inputs, targets, loss, alpha, gamma, n_elements, SigmoidFocalLoss.BLOCK_SIZE
+        inputs_flat = inputs.contiguous().view(-1)
+        targets_flat = targets.contiguous().view(-1)
+        loss = torch.empty(inputs_flat.shape, dtype=torch.float32, device=inputs.device)
+        if n_elements > 0:
+            grid = (triton.cdiv(n_elements, SigmoidFocalLoss.BLOCK_SIZE),)
+            with torch.cuda.device(inputs.device):
+                sigmoid_focal_loss_fwd_kernel[grid](
+                    inputs_flat,
+                    targets_flat,
+                    loss,
+                    alpha,
+                    gamma,
+                    n_elements,
+                    SigmoidFocalLoss.BLOCK_SIZE,
+                )
+        ctx.save_for_backward(
+            inputs_flat.view(input_shape), targets_flat.view(input_shape)
         )
-        ctx.save_for_backward(inputs.view(input_shape), targets.view(input_shape))
         ctx.alpha = alpha
         ctx.gamma = gamma
         return loss.view(input_shape)
@@ -238,25 +252,26 @@ class SigmoidFocalLoss(torch.autograd.Function):
         gamma = ctx.gamma
         n_elements = inputs.numel()
         input_shape = inputs.shape
-        grad_inputs = torch.empty(
-            inputs.shape, dtype=grad_output.dtype, device=grad_output.device
-        )
-        inputs_ptr = inputs.view(-1).contiguous()
-        targets_ptr = targets.view(-1).contiguous()
-        grad_output_ptr = grad_output.view(-1).contiguous()
-        grad_inputs_ptr = grad_inputs
         assert grad_output.numel() == n_elements
-        grid = lambda meta: (triton.cdiv(n_elements, meta["BLOCK_SIZE"]),)
-        sigmoid_focal_loss_bwd_kernel[grid](
-            inputs_ptr,
-            targets_ptr,
-            grad_inputs_ptr,
-            grad_output_ptr,
-            alpha,
-            gamma,
-            n_elements,
-            SigmoidFocalLoss.BLOCK_SIZE,
+        grad_inputs = torch.empty(
+            inputs.shape, dtype=inputs.dtype, device=inputs.device
         )
+        if n_elements > 0:
+            inputs_ptr = inputs.contiguous().view(-1)
+            targets_ptr = targets.contiguous().view(-1)
+            grad_output_ptr = grad_output.contiguous().view(-1)
+            grid = (triton.cdiv(n_elements, SigmoidFocalLoss.BLOCK_SIZE),)
+            with torch.cuda.device(inputs.device):
+                sigmoid_focal_loss_bwd_kernel[grid](
+                    inputs_ptr,
+                    targets_ptr,
+                    grad_inputs,
+                    grad_output_ptr,
+                    alpha,
+                    gamma,
+                    n_elements,
+                    SigmoidFocalLoss.BLOCK_SIZE,
+                )
         return grad_inputs.view(input_shape), None, None, None
 
 
@@ -270,26 +285,31 @@ class SigmoidFocalLossReduced(torch.autograd.Function):
     @staticmethod
     def forward(ctx, inputs, targets, alpha=0.25, gamma=2):
         n_elements = inputs.numel()
+        assert targets.numel() == n_elements
         input_shape = inputs.shape
-        inputs = inputs.view(-1).contiguous()
-        targets = targets.view(-1).contiguous()
+        inputs_flat = inputs.contiguous().view(-1)
+        targets_flat = targets.contiguous().view(-1)
         loss = torch.zeros(
             SigmoidFocalLossReduced.REDUCE_SIZE,
             device=inputs.device,
             dtype=torch.float32,
         )
-        grid = lambda meta: (triton.cdiv(n_elements, meta["BLOCK_SIZE"]),)
-        sigmoid_focal_loss_fwd_kernel_reduce[grid](
-            inputs,
-            targets,
-            loss,
-            alpha,
-            gamma,
-            n_elements,
-            SigmoidFocalLossReduced.BLOCK_SIZE,
-            SigmoidFocalLossReduced.REDUCE_SIZE,
+        if n_elements > 0:
+            grid = (triton.cdiv(n_elements, SigmoidFocalLoss.BLOCK_SIZE),)
+            with torch.cuda.device(inputs.device):
+                sigmoid_focal_loss_fwd_kernel_reduce[grid](
+                    inputs_flat,
+                    targets_flat,
+                    loss,
+                    alpha,
+                    gamma,
+                    n_elements,
+                    SigmoidFocalLossReduced.BLOCK_SIZE,
+                    SigmoidFocalLossReduced.REDUCE_SIZE,
+                )
+        ctx.save_for_backward(
+            inputs_flat.view(input_shape), targets_flat.view(input_shape)
         )
-        ctx.save_for_backward(inputs.view(input_shape), targets.view(input_shape))
         ctx.alpha = alpha
         ctx.gamma = gamma
         return loss.sum()
@@ -302,23 +322,26 @@ class SigmoidFocalLossReduced(torch.autograd.Function):
         gamma = ctx.gamma
         n_elements = inputs.numel()
         input_shape = inputs.shape
-        grad_inputs = torch.empty(
-            inputs.shape, dtype=grad_output.dtype, device=grad_output.device
-        )
-        inputs_ptr = inputs.view(-1).contiguous()
-        targets_ptr = targets.reshape(-1).contiguous()
         assert grad_output.numel() == 1
-        grid = lambda meta: (triton.cdiv(n_elements, meta["BLOCK_SIZE"]),)
-        sigmoid_focal_loss_bwd_kernel_reduce[grid](
-            inputs_ptr,
-            targets_ptr,
-            grad_inputs,
-            grad_output,
-            alpha,
-            gamma,
-            n_elements,
-            SigmoidFocalLossReduced.BLOCK_SIZE,
+        grad_inputs = torch.empty(
+            inputs.shape, dtype=inputs.dtype, device=inputs.device
         )
+        if n_elements > 0:
+            inputs_ptr = inputs.contiguous().view(-1)
+            targets_ptr = targets.contiguous().view(-1)
+            grad_output_ptr = grad_output.contiguous()
+            grid = (triton.cdiv(n_elements, SigmoidFocalLossReduced.BLOCK_SIZE),)
+            with torch.cuda.device(inputs.device):
+                sigmoid_focal_loss_bwd_kernel_reduce[grid](
+                    inputs_ptr,
+                    targets_ptr,
+                    grad_inputs,
+                    grad_output_ptr,
+                    alpha,
+                    gamma,
+                    n_elements,
+                    SigmoidFocalLossReduced.BLOCK_SIZE,
+                )
         return grad_inputs.view(input_shape), None, None, None
 
 
