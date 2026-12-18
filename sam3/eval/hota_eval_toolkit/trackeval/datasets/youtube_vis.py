@@ -501,6 +501,7 @@ class YouTubeVIS(_BaseDataset):
         ]
         for track in tracks:
             if "areas" not in track:
+                track["areas"] = []
                 if self.iou_type == "segm":
                     for seg in track["segmentations"]:
                         if seg:
