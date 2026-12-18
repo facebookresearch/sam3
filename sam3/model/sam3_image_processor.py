@@ -1,6 +1,7 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates. All Rights Reserved
 
 # pyre-unsafe
+from dataclasses import replace
 from typing import Dict, List
 
 import numpy as np
@@ -44,6 +45,11 @@ class Sam3Processor:
         if state is None:
             state = {}
 
+        if "original_heights" in state:
+            self.reset_all_prompts(state)
+            del state["original_heights"]
+            del state["original_widths"]
+
         if isinstance(image, PIL.Image.Image):
             width, height = image.size
         elif isinstance(image, (torch.Tensor, np.ndarray)):
@@ -81,10 +87,13 @@ class Sam3Processor:
         if not isinstance(images, list):
             raise ValueError("Images must be a list of PIL images or tensors")
         assert len(images) > 0, "Images list must not be empty"
-        assert isinstance(images[0], PIL.Image.Image), (
-            "Images must be a list of PIL images"
-        )
+        assert isinstance(
+            images[0], PIL.Image.Image
+        ), "Images must be a list of PIL images"
 
+        self.reset_all_prompts(state)
+        state.pop("original_height", None)
+        state.pop("original_width", None)
         state["original_heights"] = [image.height for image in images]
         state["original_widths"] = [image.width for image in images]
 
@@ -112,16 +121,25 @@ class Sam3Processor:
 
     @torch.inference_mode()
     def set_text_prompt(self, prompt: str, state: Dict):
-        """Sets the text prompt and run the inference"""
+        """Run inference with one text prompt shared by all input images.
+
+        After set_image_batch, each result field is a list of tensors in input
+        order, with boxes and masks sized to their corresponding image.
+        """
 
         if "backbone_out" not in state:
-            raise ValueError("You must call set_image before set_text_prompt")
+            raise ValueError("Call set_image or set_image_batch before set_text_prompt")
 
         text_outputs = self.model.backbone.forward_text([prompt], device=self.device)
         # will erase the previous text prompt if any
         state["backbone_out"].update(text_outputs)
         if "geometric_prompt" not in state:
-            state["geometric_prompt"] = self.model._get_dummy_prompt()
+            if "original_heights" in state:
+                state["geometric_prompt"] = self.model._get_dummy_prompt(
+                    num_prompts=len(state["original_heights"])
+                )
+            else:
+                state["geometric_prompt"] = self.model._get_dummy_prompt()
 
         return self._forward_grounding(state)
 
@@ -134,6 +152,9 @@ class Sam3Processor:
         """
         if "backbone_out" not in state:
             raise ValueError("You must call set_image before set_text_prompt")
+
+        if "original_heights" in state:
+            raise ValueError("Use set_image before adding a geometric prompt")
 
         if "language_features" not in state["backbone_out"]:
             # Looks like we don't have a text prompt yet. This is allowed, but we need to set the text prompt to "visual" for the model to rely only on the geometric prompt
@@ -182,42 +203,66 @@ class Sam3Processor:
 
     @torch.inference_mode()
     def _forward_grounding(self, state: Dict):
+        is_batch = "original_heights" in state
+        find_stage = self.find_stage
+        if is_batch:
+            image_ids = torch.arange(len(state["original_heights"]), device=self.device)
+            find_stage = replace(
+                find_stage, img_ids=image_ids, text_ids=torch.zeros_like(image_ids)
+            )
+
         outputs = self.model.forward_grounding(
             backbone_out=state["backbone_out"],
-            find_input=self.find_stage,
+            find_input=find_stage,
             geometric_prompt=state["geometric_prompt"],
             find_target=None,
         )
 
-        out_bbox = outputs["pred_boxes"]
-        out_logits = outputs["pred_logits"]
-        out_masks = outputs["pred_masks"]
-        out_probs = out_logits.sigmoid()
         presence_score = outputs["presence_logit_dec"].sigmoid().unsqueeze(1)
-        out_probs = (out_probs * presence_score).squeeze(-1)
+        scores = (outputs["pred_logits"].sigmoid() * presence_score).squeeze(-1)
 
-        keep = out_probs > self.confidence_threshold
-        out_probs = out_probs[keep]
-        out_masks = out_masks[keep]
-        out_bbox = out_bbox[keep]
+        if is_batch:
+            results = [
+                self._resize_predictions(
+                    outputs["pred_boxes"][index],
+                    outputs["pred_masks"][index],
+                    scores[index],
+                    height,
+                    width,
+                )
+                for index, (height, width) in enumerate(
+                    zip(state["original_heights"], state["original_widths"])
+                )
+            ]
+            state.update(
+                {key: [result[key] for result in results] for key in results[0]}
+            )
+        else:
+            state.update(
+                self._resize_predictions(
+                    outputs["pred_boxes"][0],
+                    outputs["pred_masks"][0],
+                    scores[0],
+                    state["original_height"],
+                    state["original_width"],
+                )
+            )
+        return state
 
-        # convert to [x0, y0, x1, y1] format
-        boxes = box_ops.box_cxcywh_to_xyxy(out_bbox)
-
-        img_h = state["original_height"]
-        img_w = state["original_width"]
-        scale_fct = torch.tensor([img_w, img_h, img_w, img_h]).to(self.device)
-        boxes = boxes * scale_fct[None, :]
-
-        out_masks = interpolate(
-            out_masks.unsqueeze(1),
-            (img_h, img_w),
+    def _resize_predictions(self, boxes, masks, scores, height, width):
+        keep = scores > self.confidence_threshold
+        boxes = box_ops.box_cxcywh_to_xyxy(boxes[keep])
+        scale = torch.tensor([width, height, width, height], device=self.device)
+        boxes = boxes * scale[None, :]
+        masks = interpolate(
+            masks[keep].unsqueeze(1),
+            (height, width),
             mode="bilinear",
             align_corners=False,
         ).sigmoid()
-
-        state["masks_logits"] = out_masks
-        state["masks"] = out_masks > 0.5
-        state["boxes"] = boxes
-        state["scores"] = out_probs
-        return state
+        return {
+            "masks_logits": masks,
+            "masks": masks > 0.5,
+            "boxes": boxes,
+            "scores": scores[keep],
+        }
