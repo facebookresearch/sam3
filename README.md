@@ -160,6 +160,24 @@ response = video_predictor.handle_request(
 output = response["outputs"]
 ```
 
+#### One text prompt for a batch of images
+
+Pass a list of PIL images to `set_image_batch`, then call `set_text_prompt`. Each
+result field contains a list of tensors in input order. Boxes are in pixels
+and masks use the corresponding image's original height and width. An image
+without matching detections still has an empty tensor in its slot.
+
+```python
+images = [Image.open("first.jpg"), Image.open("second.jpg")]
+state = processor.set_image_batch(images)
+output = processor.set_text_prompt("object", state)
+
+for image, masks, boxes in zip(images, output["masks"], output["boxes"]):
+    print(image.size, masks.shape, boxes)
+```
+
+Use `set_image` for geometric box prompts and single-image tensor results.
+
 ## Examples
 
 The `examples` directory contains notebooks demonstrating how to use SAM3 with
