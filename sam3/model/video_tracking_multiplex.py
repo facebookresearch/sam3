@@ -1787,6 +1787,7 @@ class VideoTrackingMultiplex(nn.Module):
                 #  always defined.
                 obj_merged_embed[unconditioning_objects] = obj_non_cond_embed[
                     #  always defined.
+                    # pyrefly: ignore [unbound-name]
                     unconditioning_objects
                 ]
 
@@ -2359,7 +2360,7 @@ class VideoTrackingMultiplex(nn.Module):
                     high_res_multimasks = high_res_multimasks.clone()
                     ious = ious.clone()
                     object_score_logits = object_score_logits.clone()
-                    # pyrefly: ignore [unbound-name]
+                    # pyrefly: ignore [missing-attribute, unbound-name]
                     obj_ptr = obj_ptr.clone() if self.use_obj_ptrs_in_encoder else None
 
                 # Update masks for the interacted objects
