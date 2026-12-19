@@ -48,11 +48,12 @@ Meng Wang, [Peize Sun](https://peizesun.github.io/),
 
 ![SAM 3 architecture](assets/model_diagram.png?raw=true) SAM 3 is a unified foundation model for promptable segmentation in images and videos. It can detect, segment, and track objects using text or visual prompts such as points, boxes, and masks. Compared to its predecessor [SAM 2](https://github.com/facebookresearch/sam2), SAM 3 introduces the ability to exhaustively segment all instances of an open-vocabulary concept specified by a short text phrase or exemplars. Unlike prior work, SAM 3 can handle a vastly larger set of open-vocabulary prompts. It achieves 75-80% of human performance on our new [SA-CO benchmark](https://github.com/facebookresearch/sam3?tab=readme-ov-file#sa-co-dataset) which contains 270K unique concepts, over 50 times more than existing benchmarks.
 
-This breakthrough is driven by an innovative data engine that has automatically annotated over 4 million unique concepts, creating the largest high-quality open-vocabulary segmentation dataset to date. In addition, SAM 3 introduces a new model architecture featuring a presence token that improves discrimination between closely related text prompts (e.g., “a player in white” vs. “a player in red”), as well as a decoupled detector–tracker design that minimizes task interference and scales efficiently with data.
+This breakthrough is driven by an innovative data engine that has automatically annotated over 4 million unique concepts, creating the largest high-quality open-vocabulary segmentation dataset to date. In addition, SAM 3 introduces a new model architecture featuring a presence token that improves discrimination between closely related text prompts (e.g., “a player in white” vs. “a player in red”), as well as a decoupled detector-tracker design that minimizes task interference and scales efficiently with data.
 
 <p align="center">
-  <img src="assets/dog.gif" width=380 />
-  <img src="assets/player.gif" width=380 />
+ <img src="assets/dog.gif" width=380 />
+ <img src="assets/player.gif" width=380 />
+<a href="https://github.com/sponsors/muhammad-fiaz"><img src="https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-181717?logo=github" alt="GitHub Sponsors"></a>
 </p>
 
 ## Latest updates
@@ -60,7 +61,7 @@ This breakthrough is driven by an innovative data engine that has automatically 
 **03/27/2026 -- SAM 3.1 Object Multiplex is released. It introduces a shared-memory approach for joint multi-object tracking that is significantly faster without sacrificing accuracy.**
 
 - A new suite of improved model checkpoints (denoted as **SAM 3.1**) are released on [Hugging Face](https://huggingface.co/facebook/sam3.1). See [`RELEASE_SAM3p1.md`](RELEASE_SAM3p1.md) for full details.
-  * To use the new SAM 3.1 checkpoints, you need the latest model code from this repo. If you have installed an earlier version of this repo, pull the latest code from this repo (with `git pull`), and then reinstall the repo following [Installation](#installation) below.
+ * To use the new SAM 3.1 checkpoints, you need the latest model code from this repo. If you have installed an earlier version of this repo, pull the latest code from this repo (with `git pull`), and then reinstall the repo following [Installation](#installation) below.
 
 ## Installation
 
@@ -110,7 +111,7 @@ pip install git+https://github.com/ronghanghu/cc_torch.git
 
 ## Getting Started
 
-⚠️ Before using SAM 3, please request access to the checkpoints on the SAM 3
+ Before using SAM 3, please request access to the checkpoints on the SAM 3
 Hugging Face [repo](https://huggingface.co/facebook/sam3). Once accepted, you
 need to be authenticated to download the checkpoints. You can do this by running
 the following [steps](https://huggingface.co/docs/huggingface_hub/en/quick-start#authentication)
@@ -144,18 +145,18 @@ video_predictor = build_sam3_video_predictor()
 video_path = "<YOUR_VIDEO_PATH>" # a JPEG folder or an MP4 video file
 # Start a session
 response = video_predictor.handle_request(
-    request=dict(
-        type="start_session",
-        resource_path=video_path,
-    )
+ request=dict(
+ type="start_session",
+ resource_path=video_path,
+ )
 )
 response = video_predictor.handle_request(
-    request=dict(
-        type="add_prompt",
-        session_id=response["session_id"],
-        frame_index=0, # Arbitrary frame index
-        text="<YOUR_TEXT_PROMPT>",
-    )
+ request=dict(
+ type="add_prompt",
+ session_id=response["session_id"],
+ frame_index=0, # Arbitrary frame index
+ text="<YOUR_TEXT_PROMPT>",
+ )
 )
 output = response["outputs"]
 ```
@@ -166,18 +167,18 @@ The `examples` directory contains notebooks demonstrating how to use SAM3 with
 various types of prompts:
 
 - [`sam3_image_predictor_example.ipynb`](examples/sam3_image_predictor_example.ipynb)
-  : Demonstrates how to prompt SAM 3 with text and visual box prompts on images.
+ : Demonstrates how to prompt SAM 3 with text and visual box prompts on images.
 - [`sam3_video_predictor_example.ipynb`](examples/sam3_video_predictor_example.ipynb)
-  : Demonstrates how to prompt SAM 3 with text prompts on videos, and doing
-  further interactive refinements with points.
+ : Demonstrates how to prompt SAM 3 with text prompts on videos, and doing
+ further interactive refinements with points.
 - [`sam3_image_batched_inference.ipynb`](examples/sam3_image_batched_inference.ipynb)
-  : Demonstrates how to run batched inference with SAM 3 on images.
+ : Demonstrates how to run batched inference with SAM 3 on images.
 - [`sam3_agent.ipynb`](examples/sam3_agent.ipynb): Demonsterates the use of SAM
-  3 Agent to segment complex text prompt on images.
+ 3 Agent to segment complex text prompt on images.
 - [`saco_gold_silver_vis_example.ipynb`](examples/saco_gold_silver_vis_example.ipynb)
-  : Shows a few examples from SA-Co image evaluation set.
+ : Shows a few examples from SA-Co image evaluation set.
 - [`saco_veval_vis_example.ipynb`](examples/saco_veval_vis_example.ipynb) :
-  Shows a few examples from SA-Co video evaluation set.
+ Shows a few examples from SA-Co video evaluation set.
 
 There are additional notebooks in the examples directory that demonstrate how to
 use SAM 3 for interactive instance segmentation in images and videos (SAM 1/2
@@ -205,88 +206,88 @@ architecture, supporting video segmentation and interactive refinement.
 
 <div align="center">
 <table style="min-width: 80%; border: 2px solid #ddd; border-collapse: collapse">
-  <thead>
-    <tr>
-      <th rowspan="3" style="border-right: 2px solid #ddd; padding: 12px 20px">Model</th>
-      <th colspan="3" style="text-align: center; border-right: 2px solid #ddd; padding: 12px 20px">Instance Segmentation</th>
-      <th colspan="5" style="text-align: center; padding: 12px 20px">Box Detection</th>
-    </tr>
-    <tr>
-      <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">LVIS</th>
-      <th style="text-align: center; border-right: 2px solid #ddd; padding: 12px 20px">SA-Co/Gold</th>
-      <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">LVIS</th>
-      <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">COCO</th>
-      <th style="text-align: center; padding: 12px 20px">SA-Co/Gold</th>
-    </tr>
-    <tr>
-      <th style="text-align: center; padding: 12px 20px">cgF1</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">AP</th>
-      <th style="text-align: center; border-right: 2px solid #ddd; padding: 12px 20px">cgF1</th>
-      <th style="text-align: center; padding: 12px 20px">cgF1</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">AP</th>
-      <th style="text-align: center; padding: 12px 20px">AP</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">AP<sub>o</sub>
+ <thead>
+ <tr>
+ <th rowspan="3" style="border-right: 2px solid #ddd; padding: 12px 20px">Model</th>
+ <th colspan="3" style="text-align: center; border-right: 2px solid #ddd; padding: 12px 20px">Instance Segmentation</th>
+ <th colspan="5" style="text-align: center; padding: 12px 20px">Box Detection</th>
+ </tr>
+ <tr>
+ <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">LVIS</th>
+ <th style="text-align: center; border-right: 2px solid #ddd; padding: 12px 20px">SA-Co/Gold</th>
+ <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">LVIS</th>
+ <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">COCO</th>
+ <th style="text-align: center; padding: 12px 20px">SA-Co/Gold</th>
+ </tr>
+ <tr>
+ <th style="text-align: center; padding: 12px 20px">cgF1</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">AP</th>
+ <th style="text-align: center; border-right: 2px solid #ddd; padding: 12px 20px">cgF1</th>
+ <th style="text-align: center; padding: 12px 20px">cgF1</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">AP</th>
+ <th style="text-align: center; padding: 12px 20px">AP</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">AP<sub>o</sub>
 </th>
-      <th style="text-align: center; padding: 12px 20px">cgF1</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">Human</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">72.8</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; padding: 10px 20px">74.0</td>
-    </tr>
-    <tr>
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">OWLv2*</td>
-      <td style="text-align: center; padding: 10px 20px; color: #999">29.3</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px; color: #999">43.4</td>
-      <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">24.6</td>
-      <td style="text-align: center; padding: 10px 20px; color: #999">30.2</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px; color: #999">45.5</td>
-      <td style="text-align: center; padding: 10px 20px">46.1</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">23.9</td>
-      <td style="text-align: center; padding: 10px 20px">24.5</td>
-    </tr>
-    <tr>
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">DINO-X</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">38.5</td>
-      <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">21.3</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">52.4</td>
-      <td style="text-align: center; padding: 10px 20px">56.0</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; padding: 10px 20px">22.5</td>
-    </tr>
-    <tr>
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">Gemini 2.5</td>
-      <td style="text-align: center; padding: 10px 20px">13.4</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">13.0</td>
-      <td style="text-align: center; padding: 10px 20px">16.1</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; padding: 10px 20px">14.4</td>
-    </tr>
-    <tr style="border-top: 2px solid #b19c9cff">
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">SAM 3</td>
-      <td style="text-align: center; padding: 10px 20px">37.2</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">48.5</td>
-      <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">54.1</td>
-      <td style="text-align: center; padding: 10px 20px">40.6</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">53.6</td>
-      <td style="text-align: center; padding: 10px 20px">56.4</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">55.7</td>
-      <td style="text-align: center; padding: 10px 20px">55.7</td>
-    </tr>
-  </tbody>
+ <th style="text-align: center; padding: 12px 20px">cgF1</th>
+ </tr>
+ </thead>
+ <tbody>
+ <tr>
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">Human</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">72.8</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; padding: 10px 20px">74.0</td>
+ </tr>
+ <tr>
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">OWLv2*</td>
+ <td style="text-align: center; padding: 10px 20px; color: #999">29.3</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px; color: #999">43.4</td>
+ <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">24.6</td>
+ <td style="text-align: center; padding: 10px 20px; color: #999">30.2</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px; color: #999">45.5</td>
+ <td style="text-align: center; padding: 10px 20px">46.1</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">23.9</td>
+ <td style="text-align: center; padding: 10px 20px">24.5</td>
+ </tr>
+ <tr>
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">DINO-X</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">38.5</td>
+ <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">21.3</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">52.4</td>
+ <td style="text-align: center; padding: 10px 20px">56.0</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; padding: 10px 20px">22.5</td>
+ </tr>
+ <tr>
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">Gemini 2.5</td>
+ <td style="text-align: center; padding: 10px 20px">13.4</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">13.0</td>
+ <td style="text-align: center; padding: 10px 20px">16.1</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; padding: 10px 20px">14.4</td>
+ </tr>
+ <tr style="border-top: 2px solid #b19c9cff">
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">SAM 3</td>
+ <td style="text-align: center; padding: 10px 20px">37.2</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">48.5</td>
+ <td style="text-align: center; border-right: 2px solid #ddd; padding: 10px 20px">54.1</td>
+ <td style="text-align: center; padding: 10px 20px">40.6</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">53.6</td>
+ <td style="text-align: center; padding: 10px 20px">56.4</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">55.7</td>
+ <td style="text-align: center; padding: 10px 20px">55.7</td>
+ </tr>
+ </tbody>
 </table>
 
 <p style="text-align: center; margin-top: 10px; font-size: 0.9em; color: #ddd;">* Partially trained on LVIS, AP<sub>o</sub> refers to COCO-O accuracy</p>
@@ -297,50 +298,50 @@ architecture, supporting video segmentation and interactive refinement.
 
 <div align="center">
 <table style="min-width: 80%; border: 2px solid #ddd; border-collapse: collapse">
-  <thead>
-    <tr>
-      <th rowspan="2" style="border-right: 2px solid #ddd; padding: 12px 20px">Model</th>
-      <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">SA-V test</th>
-      <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">YT-Temporal-1B test</th>
-      <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">SmartGlasses test</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">LVVIS test</th>
-      <th style="text-align: center; padding: 12px 20px">BURST test</th>
-    </tr>
-    <tr>
-      <th style="text-align: center; padding: 12px 20px">cgF1</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">pHOTA</th>
-      <th style="text-align: center; padding: 12px 20px">cgF1</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">pHOTA</th>
-      <th style="text-align: center; padding: 12px 20px">cgF1</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">pHOTA</th>
-      <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">mAP</th>
-      <th style="text-align: center; padding: 12px 20px">HOTA</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">Human</td>
-      <td style="text-align: center; padding: 10px 20px">53.1</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">70.5</td>
-      <td style="text-align: center; padding: 10px 20px">71.2</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">78.4</td>
-      <td style="text-align: center; padding: 10px 20px">58.5</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">72.3</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
-      <td style="text-align: center; padding: 10px 20px">-</td>
-    </tr>
-    <tr style="border-top: 2px solid #b19c9cff">
-      <td style="border-right: 2px solid #ddd; padding: 10px 20px">SAM 3</td>
-      <td style="text-align: center; padding: 10px 20px">30.3</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">58.0</td>
-      <td style="text-align: center; padding: 10px 20px">50.8</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">69.9</td>
-      <td style="text-align: center; padding: 10px 20px">36.4</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">63.6</td>
-      <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">36.3</td>
-      <td style="text-align: center; padding: 10px 20px">44.5</td>
-    </tr>
-  </tbody>
+ <thead>
+ <tr>
+ <th rowspan="2" style="border-right: 2px solid #ddd; padding: 12px 20px">Model</th>
+ <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">SA-V test</th>
+ <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">YT-Temporal-1B test</th>
+ <th colspan="2" style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">SmartGlasses test</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">LVVIS test</th>
+ <th style="text-align: center; padding: 12px 20px">BURST test</th>
+ </tr>
+ <tr>
+ <th style="text-align: center; padding: 12px 20px">cgF1</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">pHOTA</th>
+ <th style="text-align: center; padding: 12px 20px">cgF1</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">pHOTA</th>
+ <th style="text-align: center; padding: 12px 20px">cgF1</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">pHOTA</th>
+ <th style="text-align: center; border-right: 1px solid #eee; padding: 12px 20px">mAP</th>
+ <th style="text-align: center; padding: 12px 20px">HOTA</th>
+ </tr>
+ </thead>
+ <tbody>
+ <tr>
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">Human</td>
+ <td style="text-align: center; padding: 10px 20px">53.1</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">70.5</td>
+ <td style="text-align: center; padding: 10px 20px">71.2</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">78.4</td>
+ <td style="text-align: center; padding: 10px 20px">58.5</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">72.3</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">-</td>
+ <td style="text-align: center; padding: 10px 20px">-</td>
+ </tr>
+ <tr style="border-top: 2px solid #b19c9cff">
+ <td style="border-right: 2px solid #ddd; padding: 10px 20px">SAM 3</td>
+ <td style="text-align: center; padding: 10px 20px">30.3</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">58.0</td>
+ <td style="text-align: center; padding: 10px 20px">50.8</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">69.9</td>
+ <td style="text-align: center; padding: 10px 20px">36.4</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">63.6</td>
+ <td style="text-align: center; border-right: 1px solid #eee; padding: 10px 20px">36.3</td>
+ <td style="text-align: center; padding: 10px 20px">44.5</td>
+ </tr>
+ </tbody>
 </table>
 </div>
 
@@ -397,12 +398,16 @@ If you use SAM 3 or the SA-Co dataset in your research, please use the following
 
 ```bibtex
 @misc{carion2025sam3segmentconcepts,
-      title={SAM 3: Segment Anything with Concepts},
-      author={Nicolas Carion and Laura Gustafson and Yuan-Ting Hu and Shoubhik Debnath and Ronghang Hu and Didac Suris and Chaitanya Ryali and Kalyan Vasudev Alwala and Haitham Khedr and Andrew Huang and Jie Lei and Tengyu Ma and Baishan Guo and Arpit Kalla and Markus Marks and Joseph Greer and Meng Wang and Peize Sun and Roman Rädle and Triantafyllos Afouras and Effrosyni Mavroudi and Katherine Xu and Tsung-Han Wu and Yu Zhou and Liliane Momeni and Rishi Hazra and Shuangrui Ding and Sagar Vaze and Francois Porcher and Feng Li and Siyuan Li and Aishwarya Kamath and Ho Kei Cheng and Piotr Dollár and Nikhila Ravi and Kate Saenko and Pengchuan Zhang and Christoph Feichtenhofer},
-      year={2025},
-      eprint={2511.16719},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV},
-      url={https://arxiv.org/abs/2511.16719},
+ title={SAM 3: Segment Anything with Concepts},
+ author={Nicolas Carion and Laura Gustafson and Yuan-Ting Hu and Shoubhik Debnath and Ronghang Hu and Didac Suris and Chaitanya Ryali and Kalyan Vasudev Alwala and Haitham Khedr and Andrew Huang and Jie Lei and Tengyu Ma and Baishan Guo and Arpit Kalla and Markus Marks and Joseph Greer and Meng Wang and Peize Sun and Roman Rädle and Triantafyllos Afouras and Effrosyni Mavroudi and Katherine Xu and Tsung-Han Wu and Yu Zhou and Liliane Momeni and Rishi Hazra and Shuangrui Ding and Sagar Vaze and Francois Porcher and Feng Li and Siyuan Li and Aishwarya Kamath and Ho Kei Cheng and Piotr Dollár and Nikhila Ravi and Kate Saenko and Pengchuan Zhang and Christoph Feichtenhofer},
+ year={2025},
+ eprint={2511.16719},
+ archivePrefix={arXiv},
+ primaryClass={cs.CV},
+ url={https://arxiv.org/abs/2511.16719},
 }
 ```
+
+## Support
+
+If this project helps you, support its development through [GitHub Sponsors](https://github.com/sponsors/muhammad-fiaz).
