@@ -109,7 +109,6 @@ class PositionEmbeddingSine(nn.Module):
             .view(1, 1, -1)
             .repeat(x.shape[0], x.shape[-2], 1)
         )
-
         if self.normalize:
             eps = 1e-6
             y_embed = y_embed / (y_embed[:, -1:, :] + eps) * self.scale
