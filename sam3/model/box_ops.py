@@ -86,7 +86,7 @@ def masks_to_boxes(masks):
 
     boxes = torch.stack([x_min, y_min, x_max, y_max], 1)
     # Invalidate boxes corresponding to empty masks.
-    boxes = boxes * masks.flatten(-2).any(-1)
+    boxes = boxes * masks.flatten(-2).any(-1).reshape(-1, 1)
     return boxes
 
 
